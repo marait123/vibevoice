@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VibeVoice TTS</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #242836;
+    --border: #2d3348;
+    --text: #e4e6ed;
+    --text2: #9ca3b8;
+    --accent: #6c8cff;
+    --accent2: #4a6cf7;
+    --green: #4ade80;
+    --red: #f87171;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; padding: 20px;
+  }
+  h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 4px; }
+  h1 span { color: var(--accent); }
+  .subtitle { color: var(--text2); font-size: 0.85rem; margin-bottom: 24px; }
+  .container { max-width: 1100px; margin: 0 auto; }
+  .grid { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+
+  /* Panels */
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+  }
+  .panel-title {
+    font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--text2); margin-bottom: 14px;
+  }
+
+  /* Textarea */
+  textarea {
+    width: 100%; min-height: 180px; resize: vertical;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px; font-size: 0.95rem;
+    color: var(--text); font-family: inherit; line-height: 1.6;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  textarea[dir="rtl"] { text-align: right; }
+
+  /* Form controls */
+  label { display: block; font-size: 0.8rem; color: var(--text2); margin-bottom: 5px; font-weight: 500; }
+  select, input[type="number"] {
+    width: 100%; padding: 9px 12px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); font-size: 0.85rem; font-family: inherit;
+  }
+  select:focus, input:focus { outline: none; border-color: var(--accent); }
+  .form-group { margin-bottom: 14px; }
+
+  /* Range sliders */
+  .range-row { display: flex; align-items: center; gap: 10px; }
+  .range-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .range-val {
+    min-width: 52px; text-align: right; font-size: 0.8rem;
+    color: var(--accent); font-variant-numeric: tabular-nums;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 24px; border: none; border-radius: 8px;
+    font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-primary { background: var(--accent2); color: #fff; width: 100%; margin-top: 14px; }
+  .btn-primary:hover { background: var(--accent); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-secondary {
+    background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+    padding: 8px 16px; font-size: 0.8rem;
+  }
+  .btn-secondary:hover { border-color: var(--accent); }
+
+  /* Audio player */
+  .player-section { margin-top: 18px; }
+  audio { width: 100%; border-radius: 8px; margin-top: 8px; }
+  .player-meta {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 10px; font-size: 0.8rem; color: var(--text2);
+  }
+
+  /* Status */
+  .status-bar {
+    margin-top: 20px; padding: 10px 16px; border-radius: 8px;
+    font-size: 0.8rem; background: var(--surface);
+    border: 1px solid var(--border); color: var(--text2);
+  }
+  .status-bar.error { border-color: var(--red); color: var(--red); }
+  .status-bar.success { border-color: var(--green); color: var(--green); }
+
+  /* Spinner */
+  .spinner { display: none; }
+  .spinner.active { display: inline-block; }
+  .spinner::after {
+    content: ''; display: inline-block; width: 16px; height: 16px;
+    border: 2px solid transparent; border-top-color: #fff;
+    border-radius: 50%; animation: spin 0.6s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Engine-specific settings */
+  .engine-settings { display: none; }
+  .engine-settings.active { display: block; }
+
+  /* Voice row with preview button */
+  .voice-row { display: flex; gap: 8px; align-items: center; }
+  .voice-row select { flex: 1; }
+  .btn-preview {
+    background: var(--surface2); color: var(--accent); border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px 12px; cursor: pointer; font-size: 1rem;
+    transition: all 0.15s; flex-shrink: 0; min-width: 40px; text-align: center;
+  }
+  .btn-preview:hover { border-color: var(--accent); background: var(--accent2); color: #fff; }
+  .btn-preview:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-preview .preview-spinner { display: none; }
+  .btn-preview.loading .preview-icon { display: none; }
+  .btn-preview.loading .preview-spinner { display: inline-block; }
+  .btn-preview.loading .preview-spinner::after {
+    content: ''; display: inline-block; width: 14px; height: 14px;
+    border: 2px solid transparent; border-top-color: var(--accent);
+    border-radius: 50%; animation: spin 0.6s linear infinite;
+  }
+  .btn-preview.playing { border-color: var(--green); color: var(--green); }
+
+  /* Voice filter */
+  .voice-filter {
+    display: flex; gap: 8px; margin-bottom: 10px;
+  }
+  .voice-filter input {
+    flex: 1; padding: 7px 10px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); font-size: 0.8rem;
+  }
+  .voice-filter input:focus { outline: none; border-color: var(--accent); }
+  .voice-count { font-size: 0.75rem; color: var(--text2); margin-bottom: 6px; }
+
+  /* RTL toggle */
+  .rtl-toggle {
+    display: flex; align-items: center; gap: 6px;
+    margin-bottom: 10px; font-size: 0.8rem; color: var(--text2);
+  }
+  .rtl-toggle input { accent-color: var(--accent); }
+
+  /* Voice Cloning Upload */
+  .upload-zone {
+    border: 2px dashed var(--border); border-radius: 8px; padding: 16px;
+    text-align: center; cursor: pointer; transition: all 0.15s;
+    color: var(--text2); font-size: 0.8rem;
+  }
+  .upload-zone:hover { border-color: var(--accent); color: var(--text); }
+  .upload-zone.dragover { border-color: var(--green); background: rgba(74,222,128,0.05); }
+  .upload-zone input { display: none; }
+  .profile-list { margin-top: 10px; font-size: 0.8rem; }
+  .profile-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 10px; background: var(--surface2); border-radius: 6px;
+    margin-bottom: 4px; color: var(--text);
+  }
+  .profile-item .name { font-weight: 500; }
+
+  /* Effects */
+  .effect-preset-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px;
+  }
+  .effect-preset-btn {
+    padding: 6px 8px; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text2); font-size: 0.75rem; cursor: pointer;
+    transition: all 0.15s; text-align: center;
+  }
+  .effect-preset-btn:hover { border-color: var(--accent); color: var(--text); }
+  .effect-preset-btn.active { border-color: var(--green); color: var(--green); background: rgba(74,222,128,0.08); }
+  .effects-status { font-size: 0.75rem; color: var(--text2); margin-top: 6px; }
+
+  /* Voice Recording */
+  .record-section {
+    display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;
+  }
+  .record-tabs {
+    display: flex; gap: 2px; background: var(--surface2);
+    padding: 3px; border-radius: 6px; border: 1px solid var(--border);
+  }
+  .record-tab {
+    flex: 1; padding: 6px 10px; background: transparent; border: none;
+    color: var(--text2); font-size: 0.75rem; cursor: pointer;
+    border-radius: 4px; transition: all 0.15s;
+  }
+  .record-tab.active { background: var(--accent2); color: #fff; }
+  .record-tab:not(.active):hover { color: var(--text); }
+
+  .record-controls {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px;
+  }
+  .record-btn {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: var(--red); border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; flex-shrink: 0; color: #fff;
+  }
+  .record-btn::before {
+    content: ''; width: 14px; height: 14px; background: #fff; border-radius: 50%;
+  }
+  .record-btn.recording {
+    background: #e11d48; animation: pulse 1.2s ease-in-out infinite;
+  }
+  .record-btn.recording::before {
+    width: 14px; height: 14px; border-radius: 2px; background: #fff;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(225,29,72,0.7); }
+    50% { box-shadow: 0 0 0 10px rgba(225,29,72,0); }
+  }
+
+  .record-info {
+    flex: 1; display: flex; flex-direction: column; gap: 2px;
+  }
+  .record-timer {
+    font-size: 1.1rem; font-weight: 600; color: var(--text);
+    font-variant-numeric: tabular-nums; font-family: monospace;
+  }
+  .record-hint { font-size: 0.7rem; color: var(--text2); }
+  .record-hint.error { color: var(--red); }
+  .record-hint.ready { color: var(--green); }
+
+  .record-preview {
+    display: none; gap: 8px; align-items: center;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px;
+  }
+  .record-preview.active { display: flex; }
+  .record-preview audio { flex: 1; height: 32px; }
+  .record-preview button {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text2); padding: 4px 8px; font-size: 0.7rem;
+    border-radius: 4px; cursor: pointer;
+  }
+  .record-preview button:hover { color: var(--red); border-color: var(--red); }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1><span>VibeVoice</span> TTS Studio</h1>
+  <p class="subtitle">Text-to-speech + voice cloning with VibeVoice, Edge TTS, and Chatterbox (400+ voices, 23 languages)</p>
+
+  <div class="grid">
+    <!-- Left Column: Input + Output -->
+    <div>
+      <div class="panel">
+        <div class="panel-title">Text Input</div>
+        <div class="rtl-toggle">
+          <input type="checkbox" id="rtlToggle">
+          <label for="rtlToggle" style="margin:0">RTL (Arabic/Hebrew)</label>
+        </div>
+        <textarea id="textInput" placeholder="Enter text to convert to speech...&#10;&#10;For Arabic: &#1605;&#1585;&#1581;&#1576;&#1575;&#1548; &#1603;&#1610;&#1601; &#1581;&#1575;&#1604;&#1603; &#1575;&#1604;&#1610;&#1608;&#1605;&#1567;"></textarea>
+      </div>
+
+      <button class="btn btn-primary" id="generateBtn" onclick="generate()">
+        <span class="spinner" id="spinner"></span>
+        Generate Speech
+      </button>
+
+      <div class="panel player-section" id="playerSection" style="display:none">
+        <div class="panel-title">Output</div>
+        <audio id="audioPlayer" controls></audio>
+        <div class="player-meta">
+          <span id="audioMeta"></span>
+          <a id="downloadBtn" class="btn btn-secondary" download>Download</a>
+        </div>
+      </div>
+
+      <div class="status-bar" id="statusBar">Ready. Select an engine and voice, then generate.</div>
+    </div>
+
+    <!-- Right Column: Settings -->
+    <div>
+      <!-- Engine + Voice Selection -->
+      <div class="panel">
+        <div class="panel-title">Engine &amp; Voice</div>
+
+        <div class="form-group">
+          <label for="engineSelect">TTS Engine</label>
+          <select id="engineSelect" onchange="onEngineChange()"></select>
+        </div>
+
+        <div class="voice-filter">
+          <input type="text" id="voiceSearch" placeholder="Search voices..." oninput="filterVoices()">
+        </div>
+        <div class="voice-count" id="voiceCount"></div>
+
+        <div class="form-group">
+          <label for="voiceSelect">Voice</label>
+          <div class="voice-row">
+            <select id="voiceSelect" onchange="onVoiceChange()"></select>
+            <button class="btn-preview" id="previewBtn" onclick="previewVoice()" title="Preview this voice">
+              <span class="preview-icon" id="previewIcon">&#9654;</span>
+              <span class="preview-spinner" id="previewSpinner"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="formatSelect">Output Format</label>
+          <select id="formatSelect">
+            <option value="wav">WAV (best quality)</option>
+            <option value="mp3">MP3 (smaller file)</option>
+            <option value="ogg">OGG</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Common Settings -->
+      <div class="panel" style="margin-top: 14px;">
+        <div class="panel-title">Audio Settings</div>
+
+        <div class="form-group">
+          <label>Speed</label>
+          <div class="range-row">
+            <input type="range" id="speedSlider" min="0.25" max="4" step="0.05" value="1" oninput="updateSliderVal(this, 'speedVal', 'x')">
+            <span class="range-val" id="speedVal">1.00x</span>
+          </div>
+        </div>
+
+        <div class="form-group engine-settings edge-tts-settings">
+          <label>Pitch</label>
+          <div class="range-row">
+            <input type="range" id="pitchSlider" min="-50" max="50" step="1" value="0" oninput="updateSliderVal(this, 'pitchVal', 'Hz')">
+            <span class="range-val" id="pitchVal">+0Hz</span>
+          </div>
+        </div>
+
+        <div class="form-group engine-settings edge-tts-settings">
+          <label>Volume</label>
+          <div class="range-row">
+            <input type="range" id="volumeSlider" min="-50" max="50" step="1" value="0" oninput="updateSliderVal(this, 'volumeVal', '%')">
+            <span class="range-val" id="volumeVal">+0%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- VibeVoice-Specific Settings -->
+      <div class="panel engine-settings vibevoice-settings" style="margin-top: 14px;">
+        <div class="panel-title">VibeVoice Settings</div>
+
+        <div class="form-group">
+          <label>CFG Scale (expressiveness)</label>
+          <div class="range-row">
+            <input type="range" id="cfgSlider" min="0.1" max="5" step="0.1" value="1.5" oninput="updateSliderVal(this, 'cfgVal', '')">
+            <span class="range-val" id="cfgVal">1.5</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>DDPM Steps (quality)</label>
+          <div class="range-row">
+            <input type="range" id="ddpmSlider" min="1" max="20" step="1" value="5" oninput="updateSliderVal(this, 'ddpmVal', '')">
+            <span class="range-val" id="ddpmVal">5</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="seedInput">Seed (-1 = random)</label>
+          <input type="number" id="seedInput" value="-1" min="-1" max="999999">
+        </div>
+      </div>
+
+      <!-- Voice Cloning Panel -->
+      <div class="panel engine-settings chatterbox-settings" style="margin-top: 14px;">
+        <div class="panel-title">Voice Cloning</div>
+        <p style="font-size:0.78rem;color:var(--text2);margin-bottom:10px">
+          Record or upload a voice sample (5-60s) to clone any voice. Works in 23 languages including Arabic.
+        </p>
+        <div class="form-group">
+          <label for="profileName">Profile Name</label>
+          <input type="text" id="profileName" placeholder="e.g., My Voice" style="width:100%;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:0.85rem">
+        </div>
+        <div class="form-group">
+          <label>Reference Text (optional transcript)</label>
+          <input type="text" id="refText" placeholder="What is said in the audio..." style="width:100%;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:0.85rem">
+        </div>
+
+        <div class="record-tabs">
+          <button class="record-tab active" id="tabRecord" onclick="switchCloneTab('record')">&#127908; Record</button>
+          <button class="record-tab" id="tabUpload" onclick="switchCloneTab('upload')">&#128193; Upload</button>
+        </div>
+
+        <div class="record-section" id="cloneRecordPane">
+          <div class="record-controls">
+            <button class="record-btn" id="recordBtn" onclick="toggleRecording()" title="Start/stop recording"></button>
+            <div class="record-info">
+              <div class="record-timer" id="recordTimer">00:00</div>
+              <div class="record-hint" id="recordHint">Click to start recording</div>
+            </div>
+          </div>
+          <div class="record-preview" id="recordPreview">
+            <audio id="recordPlayback" controls></audio>
+            <button onclick="discardRecording()">Discard</button>
+          </div>
+          <button class="btn btn-primary" id="saveRecordBtn" onclick="saveRecordedProfile()" style="display:none;margin-top:4px">
+            Save as Voice Profile
+          </button>
+        </div>
+
+        <div class="upload-zone" id="uploadZone" onclick="document.getElementById('audioUpload').click()" style="display:none">
+          <input type="file" id="audioUpload" accept="audio/*" onchange="uploadProfile()">
+          Drop audio file here or click to upload
+        </div>
+
+        <div class="profile-list" id="profileList"></div>
+      </div>
+
+      <!-- Audio Effects Panel -->
+      <div class="panel" style="margin-top: 14px;">
+        <div class="panel-title">Audio Effects (post-processing)</div>
+        <p style="font-size:0.78rem;color:var(--text2);margin-bottom:10px">
+          Apply effects to the last generated audio.
+        </p>
+        <div class="effect-preset-grid" id="effectPresets"></div>
+        <button class="btn btn-secondary" onclick="applyEffectPreset()" id="applyFxBtn" style="width:100%;margin-top:6px">
+          Apply Effects
+        </button>
+        <div class="effects-status" id="fxStatus"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+let allVoices = [];
+let currentEngine = '';
+
+// ── Initialization ──────────────────────────────────────────────────────────
+
+async function init() {
+  try {
+    const engines = await fetchJSON('/api/engines');
+    const sel = document.getElementById('engineSelect');
+    sel.innerHTML = '';
+    engines.forEach(e => {
+      const opt = document.createElement('option');
+      opt.value = e.id;
+      opt.textContent = `${e.name} (${e.voice_count} voices)`;
+      sel.appendChild(opt);
+    });
+    // Default to edge-tts if available (better Arabic)
+    const hasEdge = engines.find(e => e.id === 'edge-tts');
+    if (hasEdge) sel.value = 'edge-tts';
+    await onEngineChange();
+  } catch (err) {
+    setStatus('Failed to load engines: ' + err.message, 'error');
+  }
+}
+
+async function onEngineChange() {
+  const engine = document.getElementById('engineSelect').value;
+  currentEngine = engine;
+
+  // Show/hide engine-specific settings
+  document.querySelectorAll('.engine-settings').forEach(el => el.classList.remove('active'));
+  if (engine === 'edge-tts') {
+    document.querySelectorAll('.edge-tts-settings').forEach(el => el.classList.add('active'));
+  } else if (engine === 'vibevoice') {
+    document.querySelectorAll('.vibevoice-settings').forEach(el => el.classList.add('active'));
+  } else if (engine === 'chatterbox') {
+    document.querySelectorAll('.chatterbox-settings').forEach(el => el.classList.add('active'));
+  }
+
+  // Load voices for this engine
+  try {
+    allVoices = await fetchJSON(`/api/tts/voices?engine=${engine}`);
+    populateVoices(allVoices);
+
+    // Auto-select a good default voice
+    if (engine === 'edge-tts') {
+      const arabic = allVoices.find(v => v.id === 'ar-SA-HamedNeural');
+      if (arabic) document.getElementById('voiceSelect').value = arabic.id;
+    }
+  } catch (err) {
+    setStatus('Failed to load voices: ' + err.message, 'error');
+  }
+}
+
+function populateVoices(voices) {
+  const sel = document.getElementById('voiceSelect');
+  sel.innerHTML = '';
+
+  // Group by language
+  const groups = {};
+  voices.forEach(v => {
+    if (!groups[v.language]) groups[v.language] = [];
+    groups[v.language].push(v);
+  });
+
+  // Sort language groups, Arabic first
+  const sortedLangs = Object.keys(groups).sort((a, b) => {
+    if (a.startsWith('Arabic') && !b.startsWith('Arabic')) return -1;
+    if (!a.startsWith('Arabic') && b.startsWith('Arabic')) return 1;
+    return a.localeCompare(b);
+  });
+
+  sortedLangs.forEach(lang => {
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = lang;
+    groups[lang].sort((a, b) => a.name.localeCompare(b.name)).forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.id;
+      const genderIcon = v.gender === 'female' ? '\u2640' : '\u2642';
+      opt.textContent = `${v.name} ${genderIcon}`;
+      optgroup.appendChild(opt);
+    });
+    sel.appendChild(optgroup);
+  });
+
+  document.getElementById('voiceCount').textContent = `${voices.length} voices available`;
+}
+
+function filterVoices() {
+  const q = document.getElementById('voiceSearch').value.toLowerCase();
+  if (!q) { populateVoices(allVoices); return; }
+  const filtered = allVoices.filter(v =>
+    v.name.toLowerCase().includes(q) ||
+    v.language.toLowerCase().includes(q) ||
+    v.id.toLowerCase().includes(q)
+  );
+  populateVoices(filtered);
+}
+
+function onVoiceChange() {
+  const voiceId = document.getElementById('voiceSelect').value;
+  // Auto-enable RTL for Arabic voices
+  const isArabic = voiceId.startsWith('ar-');
+  document.getElementById('rtlToggle').checked = isArabic;
+  updateTextDir();
+}
+
+// ── RTL Toggle ──────────────────────────────────────────────────────────────
+
+document.getElementById('rtlToggle').addEventListener('change', updateTextDir);
+
+function updateTextDir() {
+  const rtl = document.getElementById('rtlToggle').checked;
+  document.getElementById('textInput').dir = rtl ? 'rtl' : 'ltr';
+}
+
+// ── Slider Helpers ──────────────────────────────────────────────────────────
+
+function updateSliderVal(slider, spanId, unit) {
+  const val = parseFloat(slider.value);
+  const span = document.getElementById(spanId);
+  if (unit === 'x') {
+    span.textContent = val.toFixed(2) + 'x';
+  } else if (unit === 'Hz' || unit === '%') {
+    const sign = val >= 0 ? '+' : '';
+    span.textContent = `${sign}${val}${unit}`;
+  } else {
+    span.textContent = val;
+  }
+}
+
+// ── Generate Speech ─────────────────────────────────────────────────────────
+
+async function generate() {
+  const text = document.getElementById('textInput').value.trim();
+  if (!text) { setStatus('Please enter some text.', 'error'); return; }
+
+  const engine = document.getElementById('engineSelect').value;
+  const voiceId = document.getElementById('voiceSelect').value;
+  if (!voiceId) { setStatus('Please select a voice.', 'error'); return; }
+
+  const format = document.getElementById('formatSelect').value;
+  const speed = parseFloat(document.getElementById('speedSlider').value);
+  const pitchVal = parseInt(document.getElementById('pitchSlider').value);
+  const volumeVal = parseInt(document.getElementById('volumeSlider').value);
+  const pitch = (pitchVal >= 0 ? '+' : '') + pitchVal + 'Hz';
+  const volume = (volumeVal >= 0 ? '+' : '') + volumeVal + '%';
+  const cfgScale = parseFloat(document.getElementById('cfgSlider').value);
+  const ddpmSteps = parseInt(document.getElementById('ddpmSlider').value);
+  const seed = parseInt(document.getElementById('seedInput').value);
+
+  const body = {
+    text, engine, voice_id: voiceId, output_format: format,
+    speed, pitch, volume, cfg_scale: cfgScale, ddpm_steps: ddpmSteps, seed,
+  };
+
+  const btn = document.getElementById('generateBtn');
+  const spinner = document.getElementById('spinner');
+  btn.disabled = true;
+  spinner.classList.add('active');
+  setStatus('Generating speech...', '');
+
+  const startTime = performance.now();
+
+  try {
+    const resp = await fetch('/api/tts/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+      throw new Error(err.detail || 'Generation failed');
+    }
+
+    const data = await resp.json();
+    const elapsed = ((performance.now() - startTime) / 1000).toFixed(1);
+
+    // Track for effects
+    lastAudioUrl = data.audio_url;
+
+    // Show player
+    const player = document.getElementById('audioPlayer');
+    player.src = data.audio_url;
+    player.load();
+    document.getElementById('playerSection').style.display = 'block';
+
+    // Download link
+    const dl = document.getElementById('downloadBtn');
+    dl.href = data.audio_url;
+    dl.download = data.filename;
+
+    // Meta
+    document.getElementById('audioMeta').textContent =
+      `${data.duration_seconds}s | ${data.format.toUpperCase()} | ${data.sample_rate}Hz | Generated in ${elapsed}s`;
+
+    setStatus(`Done! ${data.duration_seconds}s audio generated in ${elapsed}s.`, 'success');
+
+    // Auto-play
+    player.play().catch(() => {});
+
+  } catch (err) {
+    setStatus('Error: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    spinner.classList.remove('active');
+  }
+}
+
+// ── Voice Preview ───────────────────────────────────────────────────────────
+
+const previewCache = {};  // "engine:voice_id" -> audio URL
+let previewAudio = null;
+
+async function previewVoice() {
+  const engine = document.getElementById('engineSelect').value;
+  const voiceId = document.getElementById('voiceSelect').value;
+  if (!voiceId) return;
+
+  const cacheKey = `${engine}:${voiceId}`;
+  const btn = document.getElementById('previewBtn');
+
+  // If already playing this voice, stop it
+  if (previewAudio && !previewAudio.paused && btn.classList.contains('playing')) {
+    previewAudio.pause();
+    previewAudio.currentTime = 0;
+    btn.classList.remove('playing');
+    document.getElementById('previewIcon').innerHTML = '&#9654;';
+    return;
+  }
+
+  // If cached, play immediately
+  if (previewCache[cacheKey]) {
+    playPreview(previewCache[cacheKey]);
+    return;
+  }
+
+  // Generate preview
+  btn.classList.add('loading');
+  btn.disabled = true;
+  setStatus('Generating voice preview...', '');
+
+  try {
+    const resp = await fetch('/api/tts/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ engine, voice_id: voiceId }),
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+      throw new Error(err.detail || 'Preview failed');
+    }
+    const data = await resp.json();
+    previewCache[cacheKey] = data.audio_url;
+    playPreview(data.audio_url);
+    setStatus('Preview ready. Click again to replay.', 'success');
+  } catch (err) {
+    setStatus('Preview error: ' + err.message, 'error');
+  } finally {
+    btn.classList.remove('loading');
+    btn.disabled = false;
+  }
+}
+
+function playPreview(url) {
+  const btn = document.getElementById('previewBtn');
+  const icon = document.getElementById('previewIcon');
+
+  // Stop any current playback
+  if (previewAudio) {
+    previewAudio.pause();
+    previewAudio.currentTime = 0;
+  }
+
+  previewAudio = new Audio(url);
+  btn.classList.add('playing');
+  icon.innerHTML = '&#9632;';  // stop icon
+
+  previewAudio.play().catch(() => {});
+  previewAudio.onended = () => {
+    btn.classList.remove('playing');
+    icon.innerHTML = '&#9654;';  // play icon
+  };
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+async function fetchJSON(url) {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return resp.json();
+}
+
+function setStatus(msg, type) {
+  const bar = document.getElementById('statusBar');
+  bar.textContent = msg;
+  bar.className = 'status-bar' + (type ? ' ' + type : '');
+}
+
+// ── Voice Cloning: Tab Switching ─────────────────────────────────────────────
+
+function switchCloneTab(tab) {
+  document.getElementById('tabRecord').classList.toggle('active', tab === 'record');
+  document.getElementById('tabUpload').classList.toggle('active', tab === 'upload');
+  document.getElementById('cloneRecordPane').style.display = tab === 'record' ? 'flex' : 'none';
+  document.getElementById('uploadZone').style.display = tab === 'upload' ? 'block' : 'none';
+}
+
+// ── Voice Cloning: Recording ─────────────────────────────────────────────────
+
+let mediaRecorder = null;
+let recordedChunks = [];
+let recordStartTime = 0;
+let recordTimerInterval = null;
+let recordedBlob = null;
+
+async function toggleRecording() {
+  const btn = document.getElementById('recordBtn');
+  const hint = document.getElementById('recordHint');
+
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    // Stop
+    mediaRecorder.stop();
+    btn.classList.remove('recording');
+    clearInterval(recordTimerInterval);
+    return;
+  }
+
+  // Start
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, sampleRate: 48000 },
+    });
+
+    // Pick the best supported mime type
+    let mimeType = 'audio/webm;codecs=opus';
+    if (!MediaRecorder.isTypeSupported(mimeType)) {
+      mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+    }
+
+    mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
+    recordedChunks = [];
+
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data.size > 0) recordedChunks.push(e.data);
+    };
+
+    mediaRecorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(recordedChunks, { type: mimeType || 'audio/webm' });
+      recordedBlob = blob;
+      const url = URL.createObjectURL(blob);
+      const playback = document.getElementById('recordPlayback');
+      playback.src = url;
+      document.getElementById('recordPreview').classList.add('active');
+      document.getElementById('saveRecordBtn').style.display = 'block';
+      hint.textContent = `Recording ready (${(blob.size / 1024).toFixed(1)} KB)`;
+      hint.className = 'record-hint ready';
+    };
+
+    mediaRecorder.start();
+    btn.classList.add('recording');
+    recordStartTime = Date.now();
+    hint.textContent = 'Recording... click to stop';
+    hint.className = 'record-hint';
+
+    // Hide any previous preview
+    document.getElementById('recordPreview').classList.remove('active');
+    document.getElementById('saveRecordBtn').style.display = 'none';
+
+    recordTimerInterval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - recordStartTime) / 1000);
+      const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
+      const ss = String(elapsed % 60).padStart(2, '0');
+      document.getElementById('recordTimer').textContent = `${mm}:${ss}`;
+
+      // Auto-stop at 120s to prevent runaway recordings
+      if (elapsed >= 120 && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        btn.classList.remove('recording');
+        clearInterval(recordTimerInterval);
+      }
+    }, 250);
+  } catch (err) {
+    hint.textContent = 'Mic access denied: ' + err.message;
+    hint.className = 'record-hint error';
+  }
+}
+
+function discardRecording() {
+  recordedBlob = null;
+  recordedChunks = [];
+  document.getElementById('recordPreview').classList.remove('active');
+  document.getElementById('saveRecordBtn').style.display = 'none';
+  document.getElementById('recordTimer').textContent = '00:00';
+  document.getElementById('recordHint').textContent = 'Click to start recording';
+  document.getElementById('recordHint').className = 'record-hint';
+  document.getElementById('recordPlayback').src = '';
+}
+
+async function saveRecordedProfile() {
+  if (!recordedBlob) return;
+  const name = document.getElementById('profileName').value.trim();
+  const refText = document.getElementById('refText').value.trim();
+  if (!name) { setStatus('Please enter a profile name.', 'error'); return; }
+
+  // Convert webm blob to a file for upload
+  const ext = recordedBlob.type.includes('webm') ? 'webm' : 'wav';
+  const file = new File([recordedBlob], `recording.${ext}`, { type: recordedBlob.type });
+
+  const form = new FormData();
+  form.append('audio', file);
+  form.append('name', name);
+  form.append('ref_text', refText);
+
+  setStatus('Uploading recorded voice...', '');
+  document.getElementById('saveRecordBtn').disabled = true;
+
+  try {
+    const resp = await fetch('/api/profiles/upload', { method: 'POST', body: form });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+      throw new Error(err.detail || 'Upload failed');
+    }
+    const data = await resp.json();
+    setStatus(`Voice profile "${data.name}" created from your recording!`, 'success');
+    document.getElementById('profileName').value = '';
+    document.getElementById('refText').value = '';
+    discardRecording();
+    loadProfiles();
+    if (currentEngine === 'chatterbox') await onEngineChange();
+  } catch (err) {
+    setStatus('Upload error: ' + err.message, 'error');
+  } finally {
+    document.getElementById('saveRecordBtn').disabled = false;
+  }
+}
+
+// ── Voice Cloning Upload ─────────────────────────────────────────────────────
+
+async function uploadProfile() {
+  const fileInput = document.getElementById('audioUpload');
+  const name = document.getElementById('profileName').value.trim();
+  const refText = document.getElementById('refText').value.trim();
+
+  if (!fileInput.files.length) return;
+  if (!name) { setStatus('Please enter a profile name.', 'error'); return; }
+
+  const form = new FormData();
+  form.append('audio', fileInput.files[0]);
+  form.append('name', name);
+  form.append('ref_text', refText);
+
+  setStatus('Uploading voice profile...', '');
+
+  try {
+    const resp = await fetch('/api/profiles/upload', { method: 'POST', body: form });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+      throw new Error(err.detail || 'Upload failed');
+    }
+    const data = await resp.json();
+    setStatus(`Voice profile "${data.name}" created! Select Chatterbox engine to use it.`, 'success');
+    document.getElementById('profileName').value = '';
+    document.getElementById('refText').value = '';
+    fileInput.value = '';
+    loadProfiles();
+    // Refresh voices if on chatterbox engine
+    if (currentEngine === 'chatterbox') await onEngineChange();
+  } catch (err) {
+    setStatus('Upload error: ' + err.message, 'error');
+  }
+}
+
+async function loadProfiles() {
+  try {
+    const profiles = await fetchJSON('/api/profiles');
+    const list = document.getElementById('profileList');
+    if (!profiles.length) { list.innerHTML = ''; return; }
+    list.innerHTML = profiles.map(p =>
+      `<div class="profile-item"><span class="name">${p.name}</span><span style="color:var(--green)">Ready</span></div>`
+    ).join('');
+  } catch (err) { /* ignore */ }
+}
+
+// Drag & drop for upload zone
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  const files = e.dataTransfer.files;
+  if (files.length) {
+    document.getElementById('audioUpload').files = files;
+    uploadProfile();
+  }
+});
+
+// ── Audio Effects ────────────────────────────────────────────────────────────
+
+let effectsData = null;
+let selectedPreset = null;
+let lastAudioUrl = null;
+
+async function loadEffects() {
+  try {
+    effectsData = await fetchJSON('/api/effects');
+    const grid = document.getElementById('effectPresets');
+    grid.innerHTML = '';
+    for (const [key, preset] of Object.entries(effectsData.presets)) {
+      const btn = document.createElement('div');
+      btn.className = 'effect-preset-btn';
+      btn.textContent = preset.label;
+      btn.onclick = () => selectPreset(key, btn);
+      grid.appendChild(btn);
+    }
+  } catch (err) { /* effects not available */ }
+}
+
+function selectPreset(key, btn) {
+  document.querySelectorAll('.effect-preset-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedPreset = key;
+}
+
+async function applyEffectPreset() {
+  if (!selectedPreset || !effectsData) {
+    setStatus('Select an effect preset first.', 'error');
+    return;
+  }
+  if (!lastAudioUrl) {
+    setStatus('Generate some audio first, then apply effects.', 'error');
+    return;
+  }
+
+  const chain = effectsData.presets[selectedPreset].chain;
+  document.getElementById('fxStatus').textContent = 'Applying effects...';
+
+  try {
+    const resp = await fetch('/api/effects/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audio_url: lastAudioUrl, effects_chain: chain }),
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+      throw new Error(err.detail || 'Effects failed');
+    }
+    const data = await resp.json();
+
+    // Play the processed audio
+    const player = document.getElementById('audioPlayer');
+    player.src = data.audio_url;
+    player.load();
+    player.play().catch(() => {});
+    document.getElementById('playerSection').style.display = 'block';
+    document.getElementById('downloadBtn').href = data.audio_url;
+    document.getElementById('fxStatus').textContent = `"${effectsData.presets[selectedPreset].label}" applied!`;
+    setStatus(`Effects applied: ${effectsData.presets[selectedPreset].label}`, 'success');
+  } catch (err) {
+    document.getElementById('fxStatus').textContent = '';
+    setStatus('Effects error: ' + err.message, 'error');
+  }
+}
+
+// ── Start ────────────────────────────────────────────────────────────────────
+init();
+loadProfiles();
+loadEffects();
+</script>
+</body>
+</html>

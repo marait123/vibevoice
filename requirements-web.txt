@@ -1,0 +1,13 @@
+# Additional dependencies for the web app and MCP server
+# (on top of requirements.txt)
+
+# TTS engines
+edge-tts>=6.1.0         # Microsoft Edge neural voices (Arabic, 400+ voices)
+
+# MCP server
+mcp>=1.0.0              # Model Context Protocol SDK
+
+# Web server (already installed via vibevoice repo deps)
+# fastapi>=0.100.0
+# uvicorn>=0.20.0
+# pydub>=0.25.0

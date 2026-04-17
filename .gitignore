@@ -1,0 +1,48 @@
+# Models (too large for git — download separately)
+models/
+*.pt
+*.safetensors
+*.onnx
+*.bin
+
+# Virtual environment
+.venv/
+
+# Output files
+output/
+
+# Voice profiles (user data)
+profiles/
+
+# Cloned repos
+repo/
+voicebox/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# Cache
+.cache/
+*.zip
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temp/test files
+kill_zombies.*
+*.png
+.playwright-mcp/
+.mcp.json
